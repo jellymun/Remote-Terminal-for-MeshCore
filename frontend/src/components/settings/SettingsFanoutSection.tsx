@@ -1815,9 +1815,13 @@ function LetsMeshConfigEditor({
 function BotConfigEditor({
   config,
   onChange,
+  scope,
+  onScopeChange,
 }: {
   config: Record<string, unknown>;
   onChange: (config: Record<string, unknown>) => void;
+  scope: Record<string, unknown>;
+  onScopeChange: (scope: Record<string, unknown>) => void;
 }) {
   const code = (config.code as string) || '';
   return (
@@ -1878,12 +1882,15 @@ function BotConfigEditor({
           <strong>Limits:</strong> 10 second timeout per bot.
         </p>
         <p>
-          <strong>Note:</strong> Bots respond to all messages, including your own. For channel
+          <strong>Note:</strong> Bots respond to messages matching the scope below, including your
+          own. For channel
           messages, <code>sender_key</code> is <code>None</code>. Multiple enabled bots run
           concurrently. Outgoing messages are serialized with a two-second delay between sends to
           prevent repeater collision.
         </p>
       </div>
+
+      <ScopeSelector scope={scope} onChange={onScopeChange} />
     </div>
   );
 }
@@ -3297,7 +3304,14 @@ export function SettingsFanoutSection({
           />
         )}
 
-        {detailType === 'bot' && <BotConfigEditor config={editConfig} onChange={setEditConfig} />}
+        {detailType === 'bot' && (
+          <BotConfigEditor
+            config={editConfig}
+            onChange={setEditConfig}
+            scope={editScope}
+            onScopeChange={setEditScope}
+          />
+        )}
 
         {detailType === 'apprise' && (
           <AppriseConfigEditor
