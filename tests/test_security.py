@@ -1,8 +1,6 @@
-"""Tests for optional app-wide HTTP Basic authentication."""
+"""Tests for optional app-wide form-login authentication."""
 
 from __future__ import annotations
-
-import base64
 
 import pytest
 from fastapi import FastAPI, WebSocket
@@ -10,12 +8,7 @@ from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketDenialResponse
 
 from app.config import Settings
-from app.security import add_optional_basic_auth_middleware
-
-
-def _auth_header(username: str, password: str) -> dict[str, str]:
-    token = base64.b64encode(f"{username}:{password}".encode()).decode("ascii")
-    return {"Authorization": f"Basic {token}"}
+from app.security import add_optional_login_auth_middleware
 
 
 def _build_app(*, username: str = "", password: str = "") -> FastAPI:
@@ -27,7 +20,7 @@ def _build_app(*, username: str = "", password: str = "") -> FastAPI:
         basic_auth_password=password,
     )
     app = FastAPI()
-    add_optional_basic_auth_middleware(app, settings)
+    add_optional_login_auth_middleware(app, settings)
 
     @app.get("/protected")
     async def protected():
@@ -42,7 +35,7 @@ def _build_app(*, username: str = "", password: str = "") -> FastAPI:
     return app
 
 
-def test_http_request_is_denied_without_basic_auth_credentials():
+def test_http_request_is_denied_without_session():
     app = _build_app(username="mesh", password="secret")
 
     with TestClient(app) as client:
@@ -50,33 +43,45 @@ def test_http_request_is_denied_without_basic_auth_credentials():
 
     assert response.status_code == 401
     assert response.json() == {"detail": "Unauthorized"}
-    assert response.headers["www-authenticate"] == 'Basic realm="RemoteTerm", charset="UTF-8"'
     assert response.headers["cache-control"] == "no-store"
 
 
-def test_http_request_is_allowed_with_valid_basic_auth_credentials():
+def test_form_login_rejects_invalid_credentials():
     app = _build_app(username="mesh", password="secret")
 
     with TestClient(app) as client:
-        response = client.get("/protected", headers=_auth_header("mesh", "secret"))
+        response = client.post(
+            "/api/auth/login",
+            json={"username": "mesh", "password": "wrong"},
+        )
 
-    assert response.status_code == 200
-    assert response.json() == {"ok": True}
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Invalid username or password"}
 
 
-def test_http_request_accepts_case_insensitive_basic_auth_scheme():
+def test_form_login_sets_http_only_session_and_allows_protected_request():
     app = _build_app(username="mesh", password="secret")
-    header = _auth_header("mesh", "secret")
-    header["Authorization"] = header["Authorization"].replace("Basic", "basic")
 
     with TestClient(app) as client:
-        response = client.get("/protected", headers=header)
+        login = client.post(
+            "/api/auth/login",
+            json={"username": "mesh", "password": "secret"},
+        )
 
-    assert response.status_code == 200
-    assert response.json() == {"ok": True}
+        assert login.status_code == 200
+        assert login.json() == {"authenticated": True}
+        assert "httponly" in login.headers["set-cookie"].lower()
+
+        status = client.get("/api/auth/status")
+        protected = client.get("/protected")
+
+    assert status.status_code == 200
+    assert status.json() == {"enabled": True, "authenticated": True}
+    assert protected.status_code == 200
+    assert protected.json() == {"ok": True}
 
 
-def test_websocket_handshake_is_denied_without_basic_auth_credentials():
+def test_websocket_handshake_is_denied_without_session():
     app = _build_app(username="mesh", password="secret")
 
     with TestClient(app) as client:
@@ -84,15 +89,36 @@ def test_websocket_handshake_is_denied_without_basic_auth_credentials():
             with client.websocket_connect("/ws"):
                 pass
 
-    response = exc_info.value
-    assert response.status_code == 401
-    assert response.json() == {"detail": "Unauthorized"}
-    assert response.headers["www-authenticate"] == 'Basic realm="RemoteTerm", charset="UTF-8"'
+    assert exc_info.value.status_code == 401
+    assert exc_info.value.json() == {"detail": "Unauthorized"}
 
 
-def test_websocket_handshake_is_allowed_with_valid_basic_auth_credentials():
+def test_websocket_handshake_is_allowed_with_session():
     app = _build_app(username="mesh", password="secret")
 
     with TestClient(app) as client:
-        with client.websocket_connect("/ws", headers=_auth_header("mesh", "secret")) as websocket:
+        login = client.post(
+            "/api/auth/login",
+            json={"username": "mesh", "password": "secret"},
+        )
+        assert login.status_code == 200
+
+        with client.websocket_connect("/ws") as websocket:
             assert websocket.receive_json() == {"ok": True}
+
+
+def test_static_paths_remain_available_to_render_login_screen():
+    app = _build_app(username="mesh", password="secret")
+
+    with TestClient(app) as client:
+        assert client.get("/").status_code != 401
+
+
+def test_auth_status_reports_disabled_when_credentials_not_configured():
+    app = _build_app()
+
+    with TestClient(app) as client:
+        response = client.get("/api/auth/status")
+
+    assert response.status_code == 200
+    assert response.json() == {"enabled": False, "authenticated": False}

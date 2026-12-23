@@ -88,7 +88,7 @@ export function SecurityWarningModal({ health }: SecurityWarningModalProps) {
 
         <div className="space-y-3 break-words text-sm leading-6 text-muted-foreground">
           <DialogDescription>
-            Bots are not disabled, and app-wide Basic Auth is not configured.
+            Bots are not disabled, and app-wide form login is not configured.
           </DialogDescription>
           <p>
             Without one of those protections, or another access-control layer in front of
@@ -119,7 +119,7 @@ export function SecurityWarningModal({ health }: SecurityWarningModalProps) {
           <p>
             If you just want a temporary safety measure while you learn the system, you can use the
             button below to disable bots until the server restarts. That is only a temporary guard;
-            permanent protection through Basic Auth or env-based bot disablement is still
+            permanent protection through form login or env-based bot disablement is still
             encouraged.
           </p>
         </div>

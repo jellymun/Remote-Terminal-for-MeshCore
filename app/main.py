@@ -77,7 +77,7 @@ from app.routers import (
     statistics,
     ws,
 )
-from app.security import add_optional_basic_auth_middleware
+from app.security import add_optional_login_auth_middleware
 from app.services.radio_runtime import radio_runtime as radio_manager
 from app.services.radio_stats import start_radio_stats_sampling, stop_radio_stats_sampling
 from app.version_info import get_app_build_info
@@ -167,7 +167,7 @@ app = FastAPI(
 )
 
 register_api_docs_routes(app)
-add_optional_basic_auth_middleware(app, server_settings)
+add_optional_login_auth_middleware(app, server_settings)
 app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,

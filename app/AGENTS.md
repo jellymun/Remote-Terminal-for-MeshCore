@@ -51,7 +51,7 @@ app/
 ├── event_handlers.py    # MeshCore event subscriptions and ACK tracking
 ├── events.py            # Typed WS event payload serialization
 ├── websocket.py         # WS manager + broadcast helpers
-├── security.py          # Optional app-wide HTTP Basic auth middleware for HTTP + WS
+├── security.py          # Optional app-wide form-login middleware for HTTP + WS
 ├── push/                # Web Push notification subsystem
 │   ├── vapid.py                 # VAPID key generation, storage, caching
 │   ├── send.py                  # pywebpush wrapper (async via thread executor)
@@ -402,7 +402,7 @@ Note: MQTT, community MQTT, and bot configs were migrated to the `fanout_configs
 
 ## Security Posture (intentional)
 
-- No per-user authn/authz model; optionally, operators may enable app-wide HTTP Basic auth for both HTTP and WS entrypoints.
+- No per-user authn/authz model; optionally, operators may enable app-wide form login for both HTTP and WS entrypoints.
 - No CORS restriction (`*`).
 - Bot code executes user-provided Python via `exec()`.
 
@@ -465,7 +465,7 @@ tests/
 ├── test_repository.py          # Data access layer
 ├── test_room_routes.py         # Room-server login/status/telemetry/ACL endpoints
 ├── test_rx_log_data.py         # on_rx_log_data event handler integration
-├── test_security.py            # Optional Basic Auth middleware / config behavior
+├── test_security.py            # Optional form-login middleware / config behavior
 ├── test_send_messages.py       # Outgoing messages, bot triggers, concurrent sends
 ├── test_settings_router.py     # Settings endpoints, advert validation
 ├── test_push_send.py           # Web Push send/dispatch

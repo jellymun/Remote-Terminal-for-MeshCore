@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './index.css';
@@ -7,6 +7,7 @@ import './styles.css';
 import { getSavedTheme, applyTheme, initFollowOSListener } from './utils/theme';
 import { applyFontScale, getSavedFontScale } from './utils/fontScale';
 import { PushSubscriptionProvider } from './contexts/PushSubscriptionContext';
+import { LoginScreen } from './components/LoginScreen';
 
 // Apply saved theme before first render
 applyTheme(getSavedTheme());
@@ -14,11 +15,37 @@ applyTheme(getSavedTheme());
 initFollowOSListener();
 applyFontScale(getSavedFontScale());
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
+function Root() {
+  const [authState, setAuthState] = useState<'loading' | 'open' | 'login' | 'authenticated'>(
+    'loading'
+  );
+
+  useEffect(() => {
+    fetch('./api/auth/status', { cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Authentication status unavailable');
+        const status = await response.json();
+        setAuthState(status.enabled && !status.authenticated ? 'login' : 'open');
+      })
+      .catch(() => setAuthState('open'));
+  }, []);
+
+  if (authState === 'loading') {
+    return null;
+  }
+  if (authState === 'login') {
+    return <LoginScreen onAuthenticated={() => setAuthState('authenticated')} />;
+  }
+  return (
     <PushSubscriptionProvider>
       <App />
     </PushSubscriptionProvider>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <Root />
   </StrictMode>
 );
 
