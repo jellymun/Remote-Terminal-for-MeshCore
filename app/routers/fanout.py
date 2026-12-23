@@ -366,9 +366,7 @@ def _enforce_scope(config_type: str, scope: dict) -> dict:
         return {"messages": "none", "raw_packets": "all"}
     if config_type == "map_upload":
         return {"messages": "none", "raw_packets": "all"}
-    if config_type == "bot":
-        return {"messages": "all", "raw_packets": "none"}
-    if config_type in ("webhook", "apprise", "mqtt_ha"):
+    if config_type in ("webhook", "apprise", "mqtt_ha", "bot"):
         messages = scope.get("messages", "all")
         if messages not in ("all", "none") and not isinstance(messages, dict):
             raise HTTPException(
